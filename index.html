@@ -208,6 +208,12 @@
 
         <!-- Bộ chọn bài học 1-25 (N5), 26-50 (N4) và Sổ tay của tôi -->
         <div class="bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-3 py-2 flex flex-wrap items-center gap-2 self-start lg:self-center">
+          <div class="flex flex-col gap-1.5">
+          <button id="openLessonStoreBtn" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white border border-teal-400/50 shadow-sm transition whitespace-nowrap" title="Nạp hoặc loại bỏ bài N5 / N4">
+            <span>📚</span>
+            <span>Kho bài học</span>
+          </button>
+          <div class="flex flex-wrap items-center gap-2">
           <div class="flex items-center gap-1.5">
             <label for="lessonSelectN5" class="text-xs font-bold text-teal-200 whitespace-nowrap">📘 N5:</label>
             <select id="lessonSelectN5" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-teal-500/40 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
@@ -216,10 +222,32 @@
             <label for="lessonSelectN4" class="text-xs font-bold text-amber-300 whitespace-nowrap">📙 N4:</label>
             <select id="lessonSelectN4" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-amber-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
           </div>
+          </div>
+          </div>
           <div id="notebookSelectWrap" class="flex items-center gap-1.5">
             <label for="lessonSelectNotebook" class="text-xs font-bold text-emerald-300 whitespace-nowrap" title="Sổ tay riêng của từng thành viên, không chia sẻ với người khác (kể cả quản trị viên)">📓 Sổ tay của tôi:</label>
             <select id="lessonSelectNotebook" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
-            <button id="renameNotebookFolderBtn" type="button" class="hidden inline-flex items-center justify-center w-7 h-7 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40 text-xs font-bold transition" title="Đổi tên thư mục sổ tay đang mở">✏️</button>
+            <div class="relative" id="notebookMenuWrapper">
+              <button id="notebookMenuBtn" type="button" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-7 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 border border-emerald-400/40 text-base font-black leading-none transition" title="Menu Sổ tay của tôi">☰</button>
+              <div id="notebookMenu" class="hidden fixed w-56 rounded-2xl bg-slate-900 border border-emerald-400/60 shadow-2xl py-1.5" style="z-index:80; background-color:#0f172a;">
+                <button id="nbMenuAddBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-amber-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>＋</span><span>Thêm mới</span>
+                </button>
+                <button id="nbMenuEditBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-violet-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>✏️</span><span id="nbMenuEditLabel">Sửa thẻ</span>
+                </button>
+                <button id="renameNotebookFolderBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-white/10 flex items-center gap-2 transition disabled:opacity-40 disabled:pointer-events-none" title="Đổi tên sổ tay đang mở">
+                  <span>🏷️</span><span>Đổi tên sổ tay</span>
+                </button>
+                <div class="my-1 border-t border-white/10"></div>
+                <button id="nbMenuImportFileBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>📂</span><span>Nhập file JSON</span>
+                </button>
+                <button id="nbMenuPasteBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>📋</span><span>Dán code JSON</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -248,10 +276,6 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
       <!-- Nhóm nút Bản đồ chữ, Bộ lọc & Luyện tập thông minh -->
       <div class="flex items-center gap-1.5 shrink-0" id="filterTabs">
-        <button id="openLessonStoreBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white border border-teal-700 shadow-sm transition whitespace-nowrap" title="Nạp hoặc loại bỏ bài N5 / N4">
-          <span>📚</span>
-          <span>Kho bài học</span>
-        </button>
         <button id="openBrainMapBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-amber-300 border border-slate-700 shadow-sm transition whitespace-nowrap">
           <span>🧠</span>
           <span>Bộ não của tôi</span>
@@ -1227,6 +1251,12 @@
       }
       const nbWrap = document.getElementById("notebookSelectWrap");
       if (nbWrap) nbWrap.classList.toggle("hidden", !notebooksVisible());
+      if (isAdminModeActive()) document.getElementById("notebookMenu")?.classList.add("hidden");
+      // Chế độ Học: các nút soạn thảo chuyển vào menu ☰ của Sổ tay; Chế độ Quản trị giữ thanh công cụ cũ
+      ["openAddEntryBtn", "importJsonMenuWrapper", "toggleEditModeBtn", "saveStorageBtn"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !isAdminModeActive());
+      });
       const storeBtn = document.getElementById("openLessonStoreBtn");
       if (storeBtn) storeBtn.classList.toggle("hidden", isAdminModeActive());
       if (isAdminModeActive() && typeof closeLessonStore === "function") closeLessonStore();
@@ -1874,9 +1904,7 @@
         refreshAll({ persist: false });
       } else if (action === "remove") {
         if (!isLessonLoaded(nk)) return;
-        const ok = window.confirm(`Loại bỏ Bài ${nk} khỏi danh sách đã nạp? Lần sau nạp lại sẽ học từ đầu.`);
-        if (!ok) return;
-        loadedLessonKeys.delete(nk);
+        loadedLessonKeys.delete(nk); // bấm ➖ là loại bỏ luôn, không hỏi xác nhận
         saveLoadedKeysLocal();
         if (String(selectedLesson) === nk) selectedLesson = "overview"; // đang xem đúng bài vừa loại bỏ
         refreshAll({ persist: false });
@@ -1935,7 +1963,7 @@
       }
 
       if (renameBtn) {
-        renameBtn.classList.toggle("hidden", !isNotebookKey(String(selectedLesson)));
+        renameBtn.disabled = !isNotebookKey(String(selectedLesson));
       }
 
       if (entrySel) {
@@ -5204,6 +5232,46 @@
       }
       document.getElementById("lessonSelectN5")?.addEventListener("change", handleSharedLessonSelectChange);
       document.getElementById("lessonSelectN4")?.addEventListener("change", handleSharedLessonSelectChange);
+
+      // Menu ☰ của Sổ tay: dùng lại các chức năng sẵn có
+      const nbMenu = document.getElementById("notebookMenu");
+      const nbMenuBtn = document.getElementById("notebookMenuBtn");
+      if (nbMenu && nbMenu.parentElement !== document.body) document.body.appendChild(nbMenu); // thoát khỏi khung header để không bị đè
+      function closeNotebookMenu() {
+        nbMenu?.classList.add("hidden");
+        nbMenuBtn?.setAttribute("aria-expanded", "false");
+      }
+      nbMenuBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = nbMenu.classList.contains("hidden");
+        if (willOpen) {
+          const lbl = document.getElementById("nbMenuEditLabel");
+          if (lbl) lbl.textContent = isEditMode ? "Đang sửa (bấm để tắt)" : "Sửa thẻ";
+          const rn = document.getElementById("renameNotebookFolderBtn");
+          if (rn) rn.disabled = !isNotebookKey(String(selectedLesson));
+        }
+        nbMenu.classList.toggle("hidden", !willOpen);
+        nbMenuBtn.setAttribute("aria-expanded", String(willOpen));
+        if (willOpen) {
+          const r = nbMenuBtn.getBoundingClientRect();
+          const w = nbMenu.offsetWidth || 224;
+          nbMenu.style.top = Math.round(r.bottom + 6) + "px";
+          nbMenu.style.left = Math.round(Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))) + "px";
+        }
+      });
+      nbMenu?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (e.target.closest("button")) closeNotebookMenu();
+      });
+      document.addEventListener("click", closeNotebookMenu);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeNotebookMenu(); });
+      window.addEventListener("resize", closeNotebookMenu);
+      window.addEventListener("scroll", closeNotebookMenu, true);
+      document.getElementById("nbMenuAddBtn")?.addEventListener("click", () => document.getElementById("openAddEntryBtn")?.click());
+      document.getElementById("nbMenuEditBtn")?.addEventListener("click", () => document.getElementById("toggleEditModeBtn")?.click());
+      document.getElementById("nbMenuImportFileBtn")?.addEventListener("click", () => document.getElementById("importJsonInput")?.click());
+      document.getElementById("nbMenuPasteBtn")?.addEventListener("click", () => document.getElementById("openPasteJsonModalBtn")?.click());
+      applyAppModeUI();
 
       // Kho bài học: mở / đóng / bấm ➕ ➖
       document.getElementById("openLessonStoreBtn")?.addEventListener("click", openLessonStore);
