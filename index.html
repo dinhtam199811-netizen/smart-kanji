@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Smart Kanji" />
   <title>SMART KANJI – Bộ Nhớ Hán Tự Cá Nhân</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -97,6 +100,11 @@
     .tab-panel-smooth {
       animation: tabPanelFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* Thanh tab: nếu còn tràn sau khi co nhỏ thì mờ dần ở mép phải để biết còn nút */
+    #stickyTabsRow.tabs-fade-right {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -190,6 +198,7 @@
             <span>💾</span>
             <span>Lưu</span>
           </button>
+          <span id="fsSlot" class="inline-block w-8 h-7 shrink-0" aria-hidden="true"></span>
 
         </div>
       </div>
@@ -284,7 +293,7 @@
 
   <!-- Sticky Control Bar -->
   <nav class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+    <div id="stickyTabsRow" class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
       <!-- Nhóm nút Bản đồ chữ, Bộ lọc & Luyện tập thông minh -->
       <div class="flex items-center gap-1.5 shrink-0" id="filterTabs">
         <button id="openBrainMapBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-amber-300 border border-slate-700 shadow-sm transition whitespace-nowrap">
@@ -6729,6 +6738,116 @@
         showGate(location.protocol === "file:" ? "Đăng nhập Google chỉ chạy khi trang được đưa lên web, không mở trực tiếp từ tệp." : "");
       }
       document.addEventListener("DOMContentLoaded", init);
+    })();
+  </script>
+
+  <!-- Nút Toàn màn hình: nằm bên phải nút Lưu, cố định khi cuộn trang -->
+  <button id="fullscreenBtn" type="button" class="fixed z-40 inline-flex items-center justify-center w-8 h-7 rounded-xl text-sm font-bold bg-teal-700/90 hover:bg-teal-600 text-white border border-white/25 shadow-md backdrop-blur-sm transition" style="top:0.5rem; right:0.75rem;" title="Toàn màn hình" aria-label="Toàn màn hình">
+    <span id="fullscreenIcon">⛶</span>
+  </button>
+  <script>
+    /* Đặt nút Toàn màn hình đúng vị trí ô giữ chỗ bên phải nút Lưu; sau đó cố định theo màn hình */
+    (function () {
+      var btn = document.getElementById("fullscreenBtn");
+      var slot = document.getElementById("fsSlot");
+      if (!btn || !slot) return;
+      function place() {
+        var r = slot.getBoundingClientRect();
+        if (!r.width) return; // ô giữ chỗ đang ẩn: giữ vị trí mặc định
+        btn.style.top = Math.max(4, r.top + window.scrollY) + "px";
+        btn.style.right = Math.max(4, document.documentElement.clientWidth - r.right) + "px";
+      }
+      window.addEventListener("resize", place);
+      window.addEventListener("load", place);
+      document.addEventListener("DOMContentLoaded", place);
+      if (window.ResizeObserver) new ResizeObserver(place).observe(document.body);
+      place();
+    })();
+  </script>
+
+  <div id="fsToast" class="fixed left-1/2 -translate-x-1/2 bottom-5 z-[70] hidden max-w-sm w-[calc(100vw-2rem)] rounded-2xl p-3.5 text-xs font-semibold bg-slate-900 text-amber-100 border border-amber-300/40 shadow-2xl text-center"></div>
+  <script>
+    /* Bật/tắt toàn màn hình. iPhone (Safari) không hỗ trợ nên hiện hướng dẫn thay thế. */
+    (function () {
+      var btn = document.getElementById("fullscreenBtn");
+      var icon = document.getElementById("fullscreenIcon");
+      var toast = document.getElementById("fsToast");
+      if (!btn) return;
+      var root = document.documentElement;
+      var toastTimer = null;
+      function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+      function canFs() { return !!(root.requestFullscreen || root.webkitRequestFullscreen); }
+      function showToast(msg) {
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.add("hidden"); }, 7000);
+      }
+      function refresh() {
+        var on = !!fsElement();
+        if (icon) icon.textContent = on ? "✕" : "⛶";
+        var t = on ? "Thu nhỏ" : "Toàn màn hình";
+        btn.title = t;
+        btn.setAttribute("aria-label", t);
+      }
+      btn.addEventListener("click", function () {
+        try {
+          if (fsElement()) {
+            var ex = document.exitFullscreen || document.webkitExitFullscreen;
+            var r1 = ex.call(document);
+            if (r1 && r1.catch) r1.catch(function () {});
+            return;
+          }
+          if (!canFs()) {
+            showToast("Máy này không cho phép phóng to từ trình duyệt (thường gặp trên iPhone). Hãy bấm Chia sẻ → Thêm vào Màn hình chính, rồi mở từ biểu tượng đó để xem toàn màn hình.");
+            return;
+          }
+          var rq = root.requestFullscreen || root.webkitRequestFullscreen;
+          var r2 = rq.call(root);
+          if (r2 && r2.catch) r2.catch(function () {
+            showToast("Không bật được toàn màn hình trên trình duyệt này.");
+          });
+        } catch (e) {
+          showToast("Không bật được toàn màn hình trên trình duyệt này.");
+        }
+      });
+      document.addEventListener("fullscreenchange", refresh);
+      document.addEventListener("webkitfullscreenchange", refresh);
+      refresh();
+    })();
+  </script>
+
+  <script>
+    /* Thanh tab (Bộ não của tôi, Chưa thuộc, ...): co nhỏ theo bề rộng màn hình thay vì bị cắt */
+    (function () {
+      var nav = document.querySelector("nav.sticky");
+      var row = document.getElementById("stickyTabsRow");
+      if (!nav || !row) return;
+      var MIN = 0.62, raf = 0;
+      function fit() {
+        raf = 0;
+        row.style.zoom = 1;
+        var natural = row.scrollWidth, avail = nav.clientWidth;
+        var sc = natural > avail ? Math.max(MIN, avail / natural) : 1;
+        row.style.zoom = sc < 0.999 ? String(sc) : "";
+        updateFade();
+      }
+      function updateFade() {
+        var over = row.scrollWidth > row.clientWidth + 2;
+        var atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+        row.classList.toggle("tabs-fade-right", over && !atEnd);
+      }
+      function schedule() { if (!raf) raf = requestAnimationFrame(fit); }
+      window.addEventListener("resize", schedule);
+      window.addEventListener("orientationchange", schedule);
+      window.addEventListener("load", schedule);
+      document.addEventListener("DOMContentLoaded", schedule);
+      row.addEventListener("scroll", updateFade, { passive: true });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+      var tabs = document.getElementById("filterTabs");
+      if (tabs && window.MutationObserver) new MutationObserver(schedule).observe(tabs, { childList: true, subtree: true, characterData: true });
+      schedule();
     })();
   </script>
 </body>
