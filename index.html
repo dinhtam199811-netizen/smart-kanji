@@ -2050,12 +2050,14 @@
         if (isLessonLoaded(nk)) return;
         loadedLessonKeys.add(nk);
         saveLoadedKeysLocal();
+        if (typeof window.saveAllDataToStorage === "function") window.saveAllDataToStorage(); // kích hoạt lưu lên cloud
         refreshAll({ persist: false });
       } else if (action === "remove") {
         if (!isLessonLoaded(nk)) return;
         loadedLessonKeys.delete(nk); // bấm ➖ là loại bỏ luôn, không hỏi xác nhận
         saveLoadedKeysLocal();
         if (String(selectedLesson) === nk) selectedLesson = "overview"; // đang xem đúng bài vừa loại bỏ
+        if (typeof window.saveAllDataToStorage === "function") window.saveAllDataToStorage(); // kích hoạt lưu lên cloud
         refreshAll({ persist: false });
       }
     }
@@ -6213,6 +6215,7 @@
       let sb = null, user = null, isAdmin = false, ready = false;
       let pushTimer = null, pushing = false, pendingPush = false;
       let cloudProgressJson = {}, cloudLessonJson = {}, cloudNbJson = {};
+      let cloudLoadedKeys = new Set(), loadedSyncOk = false; // Bước 7.3: bài đã Nạp đang có trên cloud
       let nbSyncOk = false, legacyNbCleanup = false;
 
       const $ = (id) => document.getElementById(id);
@@ -6362,6 +6365,32 @@
             note("Chưa đồng bộ được Sổ tay (cần tạo bảng user_notebooks trên Supabase). Sổ tay vẫn được lưu trên máy này.", "error");
           }
 
+          /* 2b) Bài đã Nạp: riêng từng tài khoản, lưu ở bảng user_loaded_lessons (Bước 7.2) */
+          cloudLoadedKeys = new Set();
+          loadedSyncOk = false;
+          try {
+            const LL = await sb.from("user_loaded_lessons").select("lesson_key").eq("user_id", user.id);
+            if (LL.error) throw LL.error;
+            const cloudKeys = new Set();
+            LL.data.forEach((r) => { const nk = normalizeLoadedKey(r.lesson_key); if (nk) cloudKeys.add(nk); });
+            loadedSyncOk = true;
+            if (cloudKeys.size > 0) {
+              loadedLessonKeys = cloudKeys; // cloud có dữ liệu: dùng làm danh sách chính thức
+              cloudLoadedKeys = new Set(cloudKeys);
+              saveLoadedKeysLocal();
+            } else if (loadedLessonKeys.size > 0) {
+              // cloud trống mà máy đang có danh sách: đẩy lên một lần, không xóa gì
+              const nowIso = new Date().toISOString();
+              const rows = [...loadedLessonKeys].map((k) => ({ user_id: user.id, lesson_key: k, loaded_at: nowIso }));
+              const up = await sb.from("user_loaded_lessons").upsert(rows, { onConflict: "user_id,lesson_key" });
+              if (up.error) throw up.error;
+              cloudLoadedKeys = new Set(loadedLessonKeys);
+            }
+          } catch (e) {
+            console.error(e);
+            note("Chưa đồng bộ được danh sách bài đã Nạp. Danh sách vẫn được lưu trên máy này.", "error");
+          }
+
           lessonsData = Object.assign({}, sharedObj, nbObj);
 
           /* 3) Tiến độ học: riêng từng tài khoản */
@@ -6477,6 +6506,28 @@
               nbFailed = true;
               console.error(e);
               note("Lỗi lưu Sổ tay lên cloud: " + (e.message || e), "error");
+            }
+          }
+
+          /* Bài đã Nạp (Bước 7.3): thêm bài mới Nạp, xóa bài vừa Loại bỏ, so với bản cloud đã nhớ */
+          if (loadedSyncOk) {
+            try {
+              const toAdd = [...loadedLessonKeys].filter((k) => !cloudLoadedKeys.has(k));
+              if (toAdd.length) {
+                const lrows2 = toAdd.map((k) => ({ user_id: user.id, lesson_key: k, loaded_at: now }));
+                const { error } = await sb.from("user_loaded_lessons").upsert(lrows2, { onConflict: "user_id,lesson_key" });
+                if (error) throw error;
+                toAdd.forEach((k) => cloudLoadedKeys.add(k));
+              }
+              const toDel = [...cloudLoadedKeys].filter((k) => !loadedLessonKeys.has(k));
+              if (toDel.length) {
+                const { error } = await sb.from("user_loaded_lessons").delete().eq("user_id", user.id).in("lesson_key", toDel);
+                if (error) throw error;
+                toDel.forEach((k) => cloudLoadedKeys.delete(k));
+              }
+            } catch (e) {
+              console.error(e);
+              note("Lỗi lưu danh sách bài đã Nạp lên cloud: " + (e.message || e), "error");
             }
           }
 
