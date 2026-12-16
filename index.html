@@ -6283,6 +6283,7 @@
       let cloudProgressJson = {}, cloudLessonJson = {}, cloudNbJson = {};
       let cloudLoadedKeys = new Set(), loadedSyncOk = false; // Bước 7.3: bài đã Nạp đang có trên cloud
       let nbSyncOk = false, legacyNbCleanup = false;
+      let cloudFoldersJson = null, cloudStreakJson = null; // Bước 10.2: bản folders/streak cloud máy này biết lần cuối, để chỉ ghi phần thực sự đổi
 
       const $ = (id) => document.getElementById(id);
       const avatarBtn = $("authAvatarBtn"), avatarImg = $("authAvatarImg"), guestIcon = $("authGuestIcon");
@@ -6511,6 +6512,9 @@
               try { localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(S.data.streak)); } catch (_) {}
               loadAndSyncStreakData();
             }
+            // Bước 10.2: nhớ bản folders/streak cloud vừa đọc, để lần lưu sau chỉ ghi phần máy này thực sự đổi
+            cloudFoldersJson = JSON.stringify(S.data.folders || null);
+            cloudStreakJson = JSON.stringify(S.data.streak || null);
           } else if (migrate) {
             needPush = true;
           }
@@ -6567,10 +6571,26 @@
           }
           } // hết khối tiến độ
 
-          const st = await sb.from("user_state").upsert(
-            { user_id: user.id, folders: notebookFolders, streak: adminProgressStash ? adminProgressStash.streak : streakData, updated_at: now },
-            { onConflict: "user_id" });
-          if (st.error) throw st.error;
+          // Bước 10.2: chỉ ghi folders/streak nếu máy này thực sự đổi so với bản cloud đã biết lần cuối,
+          // để không ghi đè phần kia mà một máy khác vừa lưu lên trong lúc máy này chưa đọc lại.
+          const nowFoldersJson = JSON.stringify(notebookFolders);
+          const nowStreakVal = adminProgressStash ? adminProgressStash.streak : streakData;
+          const nowStreakJson = JSON.stringify(nowStreakVal);
+          const stateRow = { user_id: user.id, updated_at: now };
+          let stateChanged = false;
+          if (cloudFoldersJson === null || cloudFoldersJson !== nowFoldersJson) {
+            stateRow.folders = notebookFolders; stateChanged = true;
+          }
+          // adminProgressStash: Chế độ Quản trị cất streak thật riêng (Bước 6B), nowStreakVal ở đây là streak thật đang cất, vẫn so đúng cách
+          if (cloudStreakJson === null || cloudStreakJson !== nowStreakJson) {
+            stateRow.streak = nowStreakVal; stateChanged = true;
+          }
+          if (stateChanged) {
+            const st = await sb.from("user_state").upsert(stateRow, { onConflict: "user_id" });
+            if (st.error) throw st.error;
+            if ("folders" in stateRow) cloudFoldersJson = nowFoldersJson;
+            if ("streak" in stateRow) cloudStreakJson = nowStreakJson;
+          }
 
           /* Sổ tay của tôi: chỉ ghi vào dòng của chính người dùng (kể cả admin), không bao giờ vào kho bài chung */
           if (nbSyncOk) {
