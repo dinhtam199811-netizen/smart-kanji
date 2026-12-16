@@ -6347,8 +6347,34 @@
           if (error) throw error;
         } catch (e) { note("Lỗi đăng nhập Google: " + (e.message || e), "error"); }
       }
+      // Bước 10.1: đăng xuất an toàn. Chờ lưu có giới hạn thời gian; lưu lỗi thì hỏi trước khi xóa dữ liệu máy;
+      // Supabase không trả lời thì vẫn ép xóa phiên đăng nhập trên máy để không bị kẹt ở trạng thái đăng nhập.
+      const withTimeout = (p, ms) => Promise.race([p, new Promise((res) => setTimeout(() => res("timeout"), ms))]);
+      const clearSupabaseSessionLocal = () => {
+        try { Object.keys(localStorage).forEach((k) => { if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); }); } catch (_) {}
+      };
+      let signingOut = false;
       async function signOutUser() {
-        try { await pushAll(); await sb.auth.signOut(); } catch (_) {}
+        if (signingOut) return;
+        signingOut = true;
+        let saved = false;
+        try {
+          const t0 = Date.now();
+          while (pushing && Date.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 100)); // chờ lần lưu đang chạy
+          clearTimeout(pushTimer);
+          const r = await withTimeout(pushAll(), 8000);
+          saved = r === true;
+          if (r === "timeout") console.warn("[SMART KANJI] Đăng xuất: lưu lên cloud quá thời gian chờ.");
+        } catch (e) { console.error("[SMART KANJI] Đăng xuất: lỗi khi lưu", e); }
+        if (!saved && !window.confirm("Chưa lưu được dữ liệu lên cloud.\nĐăng xuất bây giờ sẽ XÓA dữ liệu chưa lưu trên máy này.\nBạn vẫn muốn đăng xuất?")) {
+          signingOut = false;
+          return;
+        }
+        try {
+          const r2 = await withTimeout(sb.auth.signOut(), 5000);
+          if (r2 === "timeout") console.warn("[SMART KANJI] Đăng xuất: Supabase không trả lời, xóa phiên trên máy.");
+        } catch (e) { console.error("[SMART KANJI] Đăng xuất: lỗi signOut", e); }
+        clearSupabaseSessionLocal();
         wipeLocal();
         location.reload();
       }
@@ -6505,11 +6531,13 @@
 
       /* ----- Đẩy dữ liệu lên cloud ----- */
       async function pushAll() {
-        if (!user || !ready) return;
+        if (!user) return true;
+        if (!ready) return false; // chưa đồng bộ xong lần đầu: chưa có gì được lưu
         if (pushing) { pendingPush = true; return; }
         pushing = true;
         setSync("⏳ Đang lưu…");
         let nbFailed = false;
+        let ok = true; // Bước 10.1: pushAll báo lưu thành công hay không (để đăng xuất an toàn)
         try {
           const now = new Date().toISOString();
           if (!adminProgressStash) { // Chế độ Quản trị không ghi (và không xóa) tiến độ trên cloud
@@ -6595,8 +6623,11 @@
               }
             } catch (e) {
               console.error(e);
+              ok = false;
               note("Lỗi lưu danh sách bài đã Nạp lên cloud: " + (e.message || e), "error");
             }
+          } else {
+            ok = false; // lúc đăng nhập chưa đọc được danh sách bài đã Nạp trên cloud
           }
 
           /* Bài chung: chỉ quản trị viên ghi, và không bao gồm Sổ tay */
@@ -6620,16 +6651,18 @@
             }
             if (lrows.length) note("🚀 Đã đẩy " + lrows.length + " bài lên kho tài liệu chung.", "success");
           }
-          if (!nbSyncOk || nbFailed) setSync("⚠️ Đã đồng bộ • riêng Sổ tay mới lưu trên máy này");
+          if (!nbSyncOk || nbFailed) { ok = false; setSync("⚠️ Đã đồng bộ • riêng Sổ tay mới lưu trên máy này"); }
           else setSync(isAdmin ? "👑 Quản trị • Đã đồng bộ" : "☁️ Đã đồng bộ");
         } catch (e) {
           console.error(e);
+          ok = false;
           setSync("⚠️ Lỗi lưu: " + (e.message || e));
           note("Lỗi lưu lên cloud: " + (e.message || e), "error");
         } finally {
           pushing = false;
           if (pendingPush) { pendingPush = false; schedulePush(); }
         }
+        return ok;
       }
       function schedulePush(now) {
         if (!user || !ready) return;
