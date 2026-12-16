@@ -2043,6 +2043,15 @@
       if (counter) counter.textContent = `Đã nạp: ${loadedCount} / ${total} bài`;
     }
 
+    // Bước 6.2: xóa tiến độ và lịch ôn (SRS) của một bài chung trong 4 bảng. Khóa luôn bắt đầu bằng "{bài}_",
+    // ví dụ "1_" không trùng "11_". Không đụng vào lessonsData (nội dung bài). Phần xóa trên cloud do pushAll tự làm.
+    function removeLessonProgress(lessonKey) {
+      const prefix = `${lessonKey}_`;
+      [kanjiProgressMap, kanjiSrsMap, vocabProgressMap, vocabSrsMap].forEach((m) => {
+        Object.keys(m).forEach((k) => { if (k.startsWith(prefix)) delete m[k]; });
+      });
+    }
+
     function handleLessonStoreAction(action, key) {
       const nk = normalizeLoadedKey(key);
       if (!nk || isAdminModeActive()) return;
@@ -2054,7 +2063,10 @@
         refreshAll({ persist: false });
       } else if (action === "remove") {
         if (!isLessonLoaded(nk)) return;
-        loadedLessonKeys.delete(nk); // bấm ➖ là loại bỏ luôn, không hỏi xác nhận
+        // Bước 6.1: hỏi xác nhận trước khi loại bỏ
+        if (!window.confirm(`Loại bỏ Bài ${nk}?\nTiến độ học và lịch ôn tập của bài này sẽ bị xóa, không khôi phục được. Nạp lại bài sẽ học từ đầu.`)) return;
+        loadedLessonKeys.delete(nk);
+        removeLessonProgress(nk); // Bước 6.2: xóa tiến độ và lịch ôn của bài này
         saveLoadedKeysLocal();
         if (String(selectedLesson) === nk) selectedLesson = "overview"; // đang xem đúng bài vừa loại bỏ
         if (typeof window.saveAllDataToStorage === "function") window.saveAllDataToStorage(); // kích hoạt lưu lên cloud
