@@ -216,6 +216,7 @@
             <label for="lessonSelectN4" class="text-xs font-bold text-amber-300 whitespace-nowrap">📙 N4:</label>
             <select id="lessonSelectN4" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-amber-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
           </div>
+          <button id="removeLoadedLessonBtn" type="button" class="hidden inline-flex items-center justify-center w-7 h-7 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 border border-rose-400/40 text-sm font-bold transition" title="Loại bỏ bài đang xem khỏi danh sách đã nạp">➖</button>
           <div id="notebookSelectWrap" class="flex items-center gap-1.5">
             <label for="lessonSelectNotebook" class="text-xs font-bold text-emerald-300 whitespace-nowrap" title="Sổ tay riêng của từng thành viên, không chia sẻ với người khác (kể cả quản trị viên)">📓 Sổ tay của tôi:</label>
             <select id="lessonSelectNotebook" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
@@ -1783,21 +1784,40 @@
       return "";
     }
 
+    // Nút ➖ chỉ hiện ở Chế độ Học, khi bài đang xem là bài chung (không phải Sổ tay) và đã nạp
+    function updateRemoveLoadedLessonBtn() {
+      const btn = document.getElementById("removeLoadedLessonBtn");
+      if (!btn) return;
+      const k = String(selectedLesson);
+      const show = !isAdminModeActive() && !isNotebookKey(k) && k !== "overview" && isLessonLoaded(k);
+      btn.classList.toggle("hidden", !show);
+    }
+
     function populateLessonSelectors() {
       const selN5 = document.getElementById("lessonSelectN5");
       const selN4 = document.getElementById("lessonSelectN4");
       const selNb = document.getElementById("lessonSelectNotebook");
       const entrySel = document.getElementById("entryLessonNum");
       const renameBtn = document.getElementById("renameNotebookFolderBtn");
+      updateRemoveLoadedLessonBtn();
 
       if (selN5) {
         selN5.innerHTML = `<option value="">-- Chọn bài N5 --</option>`;
         for (let i = 1; i <= 25; i++) {
-          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ bài đã nạp
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
+          if (cnt === 0) continue; // bài chưa có dữ liệu: ẩn ở cả 2 chế độ
+          const baseLabel = `Bài ${i} (${cnt} chữ)`;
           const opt = document.createElement("option");
           opt.value = String(i);
-          opt.textContent = cnt > 0 ? `Bài ${i} (${cnt} chữ)` : `Bài ${i}`;
+          if (!isAdminModeActive()) {
+            // Chế độ Học: phân biệt bài đã nạp (đậm, nổi bật) / chưa nạp (mờ)
+            const loaded = isLessonLoaded(i);
+            opt.textContent = loaded ? `● ${baseLabel}` : `${baseLabel} (chưa nạp)`;
+            opt.style.color = loaded ? "#0f766e" : "#94a3b8";
+            opt.style.fontWeight = loaded ? "700" : "400";
+          } else {
+            opt.textContent = baseLabel;
+          }
           if (String(selectedLesson) === String(i)) opt.selected = true;
           selN5.appendChild(opt);
         }
@@ -1806,11 +1826,20 @@
       if (selN4) {
         selN4.innerHTML = `<option value="">-- Chọn bài N4 --</option>`;
         for (let i = 26; i <= 50; i++) {
-          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ bài đã nạp
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
+          if (cnt === 0) continue; // bài chưa có dữ liệu: ẩn ở cả 2 chế độ
+          const baseLabel = `Bài ${i} (${cnt} chữ)`;
           const opt = document.createElement("option");
           opt.value = String(i);
-          opt.textContent = cnt > 0 ? `Bài ${i} (${cnt} chữ)` : `Bài ${i}`;
+          if (!isAdminModeActive()) {
+            // Chế độ Học: phân biệt bài đã nạp (đậm, nổi bật) / chưa nạp (mờ)
+            const loaded = isLessonLoaded(i);
+            opt.textContent = loaded ? `● ${baseLabel}` : `${baseLabel} (chưa nạp)`;
+            opt.style.color = loaded ? "#0f766e" : "#94a3b8";
+            opt.style.fontWeight = loaded ? "700" : "400";
+          } else {
+            opt.textContent = baseLabel;
+          }
           if (String(selectedLesson) === String(i)) opt.selected = true;
           selN4.appendChild(opt);
         }
@@ -5086,22 +5115,40 @@
         renderMemoryOverviewDashboard();
       });
 
-      // Chọn bài N5 / N4 / Sổ tay
-      document.getElementById("lessonSelectN5")?.addEventListener("change", (e) => {
-        if (!e.target.value) return;
-        selectedLesson = e.target.value;
+      // Chọn bài N5 / N4: nếu đang ở Chế độ Học và bài chưa nạp, hỏi xác nhận trước khi nạp
+      function handleSharedLessonSelectChange(e) {
+        const key = e.target.value;
+        if (!key) return;
+        if (!isAdminModeActive() && !isLessonLoaded(key)) {
+          const ok = window.confirm(`Nạp Bài ${key} để học? Bài này sẽ được thêm vào danh sách bài đã nạp của bạn.`);
+          if (!ok) {
+            populateLessonSelectors(); // hủy: khôi phục lại lựa chọn cũ trên ô chọn
+            return;
+          }
+          const nk = normalizeLoadedKey(key);
+          if (nk) loadedLessonKeys.add(nk);
+          saveLoadedKeysLocal();
+        }
+        selectedLesson = key;
         kanjiCardsExpanded = false;
         compoundVocabExpanded = false;
         selectedCompoundKanjiFilter = "all";
         refreshAll();
-      });
+      }
+      document.getElementById("lessonSelectN5")?.addEventListener("change", handleSharedLessonSelectChange);
+      document.getElementById("lessonSelectN4")?.addEventListener("change", handleSharedLessonSelectChange);
 
-      document.getElementById("lessonSelectN4")?.addEventListener("change", (e) => {
-        if (!e.target.value) return;
-        selectedLesson = e.target.value;
-        kanjiCardsExpanded = false;
-        compoundVocabExpanded = false;
-        selectedCompoundKanjiFilter = "all";
+      // Loại bỏ bài đang xem khỏi danh sách đã nạp (Bước 5: chỉ bỏ khỏi loadedLessonKeys;
+      // xóa tiến độ/SRS thật sự của bài đó để dành Bước 6)
+      document.getElementById("removeLoadedLessonBtn")?.addEventListener("click", () => {
+        const k = String(selectedLesson);
+        if (isAdminModeActive() || isNotebookKey(k) || k === "overview" || !isLessonLoaded(k)) return;
+        const ok = window.confirm(`Loại bỏ Bài ${k} khỏi danh sách đã nạp? Lần sau nạp lại sẽ học từ đầu.`);
+        if (!ok) return;
+        const nk = normalizeLoadedKey(k);
+        if (nk) loadedLessonKeys.delete(nk);
+        saveLoadedKeysLocal();
+        selectedLesson = "overview"; // bài vừa loại bỏ không còn trong N5/N4 nữa
         refreshAll();
       });
 
