@@ -1214,6 +1214,9 @@
     let kanjiSrsMap = {};
     let vocabProgressMap = {};
     let vocabSrsMap = {};
+    // Bước 6B: Chế độ Quản trị không có tiến độ. Khi vào Quản trị, tiến độ thật được cất vào đây (không bị đụng tới,
+    // không bị ghi đè) và giao diện thấy các bảng rỗng; khi quay lại Chế độ Học thì trả về nguyên vẹn.
+    let adminProgressStash = null;
     let selectedLesson = "overview";
     let currentFilter = "all";
     let searchQuery = "";
@@ -1297,13 +1300,51 @@
       });
       const storeBtn = document.getElementById("openLessonStoreBtn");
       if (storeBtn) storeBtn.classList.toggle("hidden", isAdminModeActive());
+      const streakBadge = document.getElementById("dailyStreakBadge");
+      if (streakBadge) streakBadge.classList.toggle("hidden", isAdminModeActive()); // Quản trị: không có tiến độ
       if (isAdminModeActive() && typeof closeLessonStore === "function") closeLessonStore();
     }
 
     // opts.refresh = true: vẽ lại giao diện ngay (dùng khi bấm nút chuyển chế độ)
+    function enterAdminProgressHide() {
+      if (adminProgressStash) return;
+      adminProgressStash = {
+        kp: kanjiProgressMap, ks: kanjiSrsMap, vp: vocabProgressMap, vs: vocabSrsMap,
+        streak: streakData, reviewed: new Set(reviewedKeysToday)
+      };
+      kanjiProgressMap = {}; kanjiSrsMap = {}; vocabProgressMap = {}; vocabSrsMap = {};
+      streakData = { streak: 0, lastDate: "", todayReviewed: 0, countDate: "" };
+      reviewedKeysToday.clear();
+    }
+
+    function leaveAdminProgressRestore() {
+      const st = adminProgressStash;
+      if (!st) return;
+      adminProgressStash = null;
+      kanjiProgressMap = st.kp; kanjiSrsMap = st.ks; vocabProgressMap = st.vp; vocabSrsMap = st.vs;
+      streakData = st.streak;
+      reviewedKeysToday.clear();
+      st.reviewed.forEach((x) => reviewedKeysToday.add(x));
+      updateStreakBadgeUI();
+    }
+
+    // Khi sửa/xóa thẻ ở Chế độ Quản trị, áp dụng luôn cho tiến độ thật đang cất, để tiến độ học viên không bị mồ côi.
+    function stashCounterpart(map) {
+      const st = adminProgressStash;
+      if (!st) return null;
+      if (map === kanjiProgressMap) return st.kp;
+      if (map === kanjiSrsMap) return st.ks;
+      if (map === vocabProgressMap) return st.vp;
+      if (map === vocabSrsMap) return st.vs;
+      return null;
+    }
+
     function setAppMode(mode, opts) {
       appMode = mode === "admin" ? "admin" : "study";
       if (appMode === "admin" && !(authState.loggedIn && authState.isAdmin)) appMode = "study";
+      const wasHidden = !!adminProgressStash;
+      if (appMode === "admin") enterAdminProgressHide(); else leaveAdminProgressRestore();
+      if (wasHidden !== !!adminProgressStash) { undoStack.length = 0; redoStack.length = 0; syncHistoryButtons(); } // lịch sử hoàn tác không dùng chung giữa 2 chế độ
       applyAppModeUI();
       if (!(opts && opts.refresh)) return;
       // Đang mở Sổ tay mà chuyển sang Quản trị (Sổ tay bị ẩn) → về Tổng quan
@@ -1369,6 +1410,7 @@
     }
 
     function persistStreakData() {
+      if (adminProgressStash) return; // Chế độ Quản trị không ghi chuỗi ngày
       try {
         localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(streakData));
       } catch (_) {}
@@ -1743,10 +1785,20 @@
       showBanner(`🗑️ Đã xóa sổ tay "${f.name}".`, "info", { showUndo: true });
     }
 
-    function moveKeyedValue(map, oldKey, newKey) {
+    function moveKeyedValueRaw(map, oldKey, newKey) {
       if (oldKey === newKey || !(oldKey in map)) return;
       if (!(newKey in map)) map[newKey] = map[oldKey];
       delete map[oldKey];
+    }
+    function moveKeyedValue(map, oldKey, newKey) {
+      moveKeyedValueRaw(map, oldKey, newKey);
+      const sm = stashCounterpart(map);
+      if (sm) moveKeyedValueRaw(sm, oldKey, newKey);
+    }
+    function deleteKeyedValue(map, key) {
+      delete map[key];
+      const sm = stashCounterpart(map);
+      if (sm) delete sm[key];
     }
 
     // Khi đổi chữ Hán / từ ghép, giữ lại tiến độ & lịch ôn thay vì bị mất
@@ -1763,8 +1815,8 @@
           moveKeyedValue(vocabProgressMap, oldKey, newKey);
           moveKeyedValue(vocabSrsMap, oldKey, newKey);
         } else {
-          delete vocabProgressMap[oldKey];
-          delete vocabSrsMap[oldKey];
+          deleteKeyedValue(vocabProgressMap, oldKey);
+          deleteKeyedValue(vocabSrsMap, oldKey);
         }
       });
     }
@@ -1928,10 +1980,12 @@
     function saveAllDataToStorage() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(lessonsData));
-        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(kanjiProgressMap));
-        localStorage.setItem(SRS_STORAGE_KEY, JSON.stringify(kanjiSrsMap));
-        localStorage.setItem(VOCAB_PROGRESS_STORAGE_KEY, JSON.stringify(vocabProgressMap));
-        localStorage.setItem(VOCAB_SRS_STORAGE_KEY, JSON.stringify(vocabSrsMap));
+        if (!adminProgressStash) { // Chế độ Quản trị không ghi tiến độ
+          localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(kanjiProgressMap));
+          localStorage.setItem(SRS_STORAGE_KEY, JSON.stringify(kanjiSrsMap));
+          localStorage.setItem(VOCAB_PROGRESS_STORAGE_KEY, JSON.stringify(vocabProgressMap));
+          localStorage.setItem(VOCAB_SRS_STORAGE_KEY, JSON.stringify(vocabSrsMap));
+        }
         localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(notebookFolders));
       } catch (_) {}
     }
@@ -2955,8 +3009,8 @@
           if (!entry) return;
           pushUndoSnapshot();
           entry.kanjiList = (entry.kanjiList || []).filter(k => k.char !== ch);
-          delete kanjiProgressMap[`${lKey}_${ch}`];
-          delete kanjiSrsMap[`${lKey}_${ch}`];
+          deleteKeyedValue(kanjiProgressMap, `${lKey}_${ch}`);
+          deleteKeyedValue(kanjiSrsMap, `${lKey}_${ch}`);
           refreshAll();
           showBanner(`🗑️ Đã xóa thẻ chữ "${ch}" khỏi ${getLessonBadgeLabel(lKey)}.`, "info", { showUndo: true });
         });
@@ -3173,8 +3227,8 @@
           const removedWord = kObj.vocab[vIdx].word;
           pushUndoSnapshot();
           kObj.vocab.splice(vIdx, 1);
-          delete vocabProgressMap[getVocabProgressKey(lKey, pChar, removedWord)];
-          delete vocabSrsMap[getVocabProgressKey(lKey, pChar, removedWord)];
+          deleteKeyedValue(vocabProgressMap, getVocabProgressKey(lKey, pChar, removedWord));
+          deleteKeyedValue(vocabSrsMap, getVocabProgressKey(lKey, pChar, removedWord));
           refreshAll();
           showBanner(`🗑️ Đã xóa từ ghép "${removedWord}" (đã tự động cập nhật trên thẻ chữ ${pChar}).`, "info", { showUndo: true });
         });
@@ -6458,6 +6512,7 @@
         let nbFailed = false;
         try {
           const now = new Date().toISOString();
+          if (!adminProgressStash) { // Chế độ Quản trị không ghi (và không xóa) tiến độ trên cloud
           const rows = [], seen = new Set();
           const add = (type, pm, sm) => {
             new Set(Object.keys(pm).concat(Object.keys(sm))).forEach((k) => {
@@ -6482,9 +6537,10 @@
             if (error) throw error;
             part.forEach((k) => delete cloudProgressJson[k]);
           }
+          } // hết khối tiến độ
 
           const st = await sb.from("user_state").upsert(
-            { user_id: user.id, folders: notebookFolders, streak: streakData, updated_at: now },
+            { user_id: user.id, folders: notebookFolders, streak: adminProgressStash ? adminProgressStash.streak : streakData, updated_at: now },
             { onConflict: "user_id" });
           if (st.error) throw st.error;
 
