@@ -216,7 +216,6 @@
             <label for="lessonSelectN4" class="text-xs font-bold text-amber-300 whitespace-nowrap">📙 N4:</label>
             <select id="lessonSelectN4" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-amber-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
           </div>
-          <button id="removeLoadedLessonBtn" type="button" class="hidden inline-flex items-center justify-center w-7 h-7 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 border border-rose-400/40 text-sm font-bold transition" title="Loại bỏ bài đang xem khỏi danh sách đã nạp">➖</button>
           <div id="notebookSelectWrap" class="flex items-center gap-1.5">
             <label for="lessonSelectNotebook" class="text-xs font-bold text-emerald-300 whitespace-nowrap" title="Sổ tay riêng của từng thành viên, không chia sẻ với người khác (kể cả quản trị viên)">📓 Sổ tay của tôi:</label>
             <select id="lessonSelectNotebook" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
@@ -249,6 +248,10 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
       <!-- Nhóm nút Bản đồ chữ, Bộ lọc & Luyện tập thông minh -->
       <div class="flex items-center gap-1.5 shrink-0" id="filterTabs">
+        <button id="openLessonStoreBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white border border-teal-700 shadow-sm transition whitespace-nowrap" title="Nạp hoặc loại bỏ bài N5 / N4">
+          <span>📚</span>
+          <span>Kho bài học</span>
+        </button>
         <button id="openBrainMapBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-amber-300 border border-slate-700 shadow-sm transition whitespace-nowrap">
           <span>🧠</span>
           <span>Bộ não của tôi</span>
@@ -757,6 +760,20 @@
     </div>
   </div>
 
+  <!-- Modal Kho bài học (nạp ➕ / loại bỏ ➖ bài N5, N4) -->
+  <div id="lessonStoreModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900">📚 Kho bài học</h3>
+          <p id="lessonStoreCounter" class="text-xs font-bold text-teal-700">Đã nạp: 0 / 0 bài</p>
+        </div>
+        <button id="closeLessonStoreBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+      </div>
+      <div id="lessonStoreList" class="mt-4 overflow-y-auto flex-1 pr-1"></div>
+    </div>
+  </div>
+
   <!-- Modal Đổi tên thư mục Sổ tay của tôi -->
   <div id="renameFolderModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-5 sm:p-6">
@@ -1210,6 +1227,9 @@
       }
       const nbWrap = document.getElementById("notebookSelectWrap");
       if (nbWrap) nbWrap.classList.toggle("hidden", !notebooksVisible());
+      const storeBtn = document.getElementById("openLessonStoreBtn");
+      if (storeBtn) storeBtn.classList.toggle("hidden", isAdminModeActive());
+      if (isAdminModeActive() && typeof closeLessonStore === "function") closeLessonStore();
     }
 
     // opts.refresh = true: vẽ lại giao diện ngay (dùng khi bấm nút chuyển chế độ)
@@ -1784,14 +1804,85 @@
       return "";
     }
 
-    // Nút ➖ chỉ hiện ở Chế độ Học, khi bài đang xem là bài chung (không phải Sổ tay) và đã nạp
-    function updateRemoveLoadedLessonBtn() {
-      const btn = document.getElementById("removeLoadedLessonBtn");
-      if (!btn) return;
-      const k = String(selectedLesson);
-      const show = !isAdminModeActive() && !isNotebookKey(k) && k !== "overview" && isLessonLoaded(k);
-      btn.classList.toggle("hidden", !show);
+    // ===== KHO BÀI HỌC (Bước 5): nạp ➕ / loại bỏ ➖ bài chung 1–50, chỉ ở Chế độ Học =====
+    function lessonStoreOpen() {
+      const m = document.getElementById("lessonStoreModal");
+      return !!m && !m.classList.contains("hidden");
     }
+
+    function openLessonStore() {
+      if (isAdminModeActive()) return;
+      const m = document.getElementById("lessonStoreModal");
+      if (!m) return;
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      renderLessonStore();
+    }
+
+    function closeLessonStore() {
+      const m = document.getElementById("lessonStoreModal");
+      if (!m) return;
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function renderLessonStoreIfOpen() {
+      if (lessonStoreOpen()) renderLessonStore();
+    }
+
+    function renderLessonStore() {
+      const list = document.getElementById("lessonStoreList");
+      const counter = document.getElementById("lessonStoreCounter");
+      if (!list) return;
+      const prevScroll = list.scrollTop;
+      const hasData = (i) => !!(lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length);
+      let total = 0;
+      let loadedCount = 0;
+      const section = (title, from, to, colorClass) => {
+        let rows = "";
+        for (let i = from; i <= to; i++) {
+          if (!hasData(i)) continue;
+          total++;
+          const loaded = isLessonLoaded(i);
+          if (loaded) loadedCount++;
+          rows += `<div class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl border ${loaded ? "bg-teal-50 border-teal-300" : "bg-white border-slate-200"}">
+            <div class="min-w-0">
+              <span class="text-sm ${loaded ? "font-extrabold text-teal-800" : "font-medium text-slate-400"}">Bài ${i}</span>
+              <span class="ml-2 text-xs ${loaded ? "font-bold text-teal-700" : "text-slate-400"}">${loaded ? "Đã nạp" : "Chưa nạp"}</span>
+            </div>
+            ${loaded
+              ? `<button type="button" data-store-action="remove" data-lesson-key="${i}" class="shrink-0 w-8 h-8 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 font-bold" title="Loại bỏ Bài ${i}">➖</button>`
+              : `<button type="button" data-store-action="add" data-lesson-key="${i}" class="shrink-0 w-8 h-8 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 font-bold" title="Nạp Bài ${i}">➕</button>`}
+          </div>`;
+        }
+        if (!rows) return "";
+        return `<div class="mb-4"><h4 class="text-xs font-extrabold uppercase tracking-wider ${colorClass} mb-2">${title}</h4><div class="space-y-1.5">${rows}</div></div>`;
+      };
+      const html = section("📘 N5 (Bài 1–25)", 1, 25, "text-teal-700") + section("📙 N4 (Bài 26–50)", 26, 50, "text-amber-700");
+      list.innerHTML = html || `<p class="text-sm text-slate-500 py-6 text-center">Chưa có bài nào trong kho.</p>`;
+      list.scrollTop = prevScroll;
+      if (counter) counter.textContent = `Đã nạp: ${loadedCount} / ${total} bài`;
+    }
+
+    function handleLessonStoreAction(action, key) {
+      const nk = normalizeLoadedKey(key);
+      if (!nk || isAdminModeActive()) return;
+      if (action === "add") {
+        if (isLessonLoaded(nk)) return;
+        loadedLessonKeys.add(nk);
+        saveLoadedKeysLocal();
+        refreshAll({ persist: false });
+      } else if (action === "remove") {
+        if (!isLessonLoaded(nk)) return;
+        const ok = window.confirm(`Loại bỏ Bài ${nk} khỏi danh sách đã nạp? Lần sau nạp lại sẽ học từ đầu.`);
+        if (!ok) return;
+        loadedLessonKeys.delete(nk);
+        saveLoadedKeysLocal();
+        if (String(selectedLesson) === nk) selectedLesson = "overview"; // đang xem đúng bài vừa loại bỏ
+        refreshAll({ persist: false });
+      }
+    }
+    // ===== HẾT KHO BÀI HỌC =====
 
     function populateLessonSelectors() {
       const selN5 = document.getElementById("lessonSelectN5");
@@ -1799,25 +1890,18 @@
       const selNb = document.getElementById("lessonSelectNotebook");
       const entrySel = document.getElementById("entryLessonNum");
       const renameBtn = document.getElementById("renameNotebookFolderBtn");
-      updateRemoveLoadedLessonBtn();
+      renderLessonStoreIfOpen();
 
       if (selN5) {
         selN5.innerHTML = `<option value="">-- Chọn bài N5 --</option>`;
         for (let i = 1; i <= 25; i++) {
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
           if (cnt === 0) continue; // bài chưa có dữ liệu: ẩn ở cả 2 chế độ
+          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ hiện bài đã nạp (nạp ở Kho bài học)
           const baseLabel = `Bài ${i} (${cnt} chữ)`;
           const opt = document.createElement("option");
           opt.value = String(i);
-          if (!isAdminModeActive()) {
-            // Chế độ Học: phân biệt bài đã nạp (đậm, nổi bật) / chưa nạp (mờ)
-            const loaded = isLessonLoaded(i);
-            opt.textContent = loaded ? `● ${baseLabel}` : `${baseLabel} (chưa nạp)`;
-            opt.style.color = loaded ? "#0f766e" : "#94a3b8";
-            opt.style.fontWeight = loaded ? "700" : "400";
-          } else {
-            opt.textContent = baseLabel;
-          }
+          opt.textContent = baseLabel;
           if (String(selectedLesson) === String(i)) opt.selected = true;
           selN5.appendChild(opt);
         }
@@ -1828,18 +1912,11 @@
         for (let i = 26; i <= 50; i++) {
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
           if (cnt === 0) continue; // bài chưa có dữ liệu: ẩn ở cả 2 chế độ
+          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ hiện bài đã nạp (nạp ở Kho bài học)
           const baseLabel = `Bài ${i} (${cnt} chữ)`;
           const opt = document.createElement("option");
           opt.value = String(i);
-          if (!isAdminModeActive()) {
-            // Chế độ Học: phân biệt bài đã nạp (đậm, nổi bật) / chưa nạp (mờ)
-            const loaded = isLessonLoaded(i);
-            opt.textContent = loaded ? `● ${baseLabel}` : `${baseLabel} (chưa nạp)`;
-            opt.style.color = loaded ? "#0f766e" : "#94a3b8";
-            opt.style.fontWeight = loaded ? "700" : "400";
-          } else {
-            opt.textContent = baseLabel;
-          }
+          opt.textContent = baseLabel;
           if (String(selectedLesson) === String(i)) opt.selected = true;
           selN4.appendChild(opt);
         }
@@ -5115,20 +5192,10 @@
         renderMemoryOverviewDashboard();
       });
 
-      // Chọn bài N5 / N4: nếu đang ở Chế độ Học và bài chưa nạp, hỏi xác nhận trước khi nạp
+      // Chọn bài N5 / N4 (Chế độ Học: ô chỉ liệt kê bài đã nạp; nạp/loại bỏ nằm trong Kho bài học)
       function handleSharedLessonSelectChange(e) {
         const key = e.target.value;
         if (!key) return;
-        if (!isAdminModeActive() && !isLessonLoaded(key)) {
-          const ok = window.confirm(`Nạp Bài ${key} để học? Bài này sẽ được thêm vào danh sách bài đã nạp của bạn.`);
-          if (!ok) {
-            populateLessonSelectors(); // hủy: khôi phục lại lựa chọn cũ trên ô chọn
-            return;
-          }
-          const nk = normalizeLoadedKey(key);
-          if (nk) loadedLessonKeys.add(nk);
-          saveLoadedKeysLocal();
-        }
         selectedLesson = key;
         kanjiCardsExpanded = false;
         compoundVocabExpanded = false;
@@ -5138,18 +5205,16 @@
       document.getElementById("lessonSelectN5")?.addEventListener("change", handleSharedLessonSelectChange);
       document.getElementById("lessonSelectN4")?.addEventListener("change", handleSharedLessonSelectChange);
 
-      // Loại bỏ bài đang xem khỏi danh sách đã nạp (Bước 5: chỉ bỏ khỏi loadedLessonKeys;
-      // xóa tiến độ/SRS thật sự của bài đó để dành Bước 6)
-      document.getElementById("removeLoadedLessonBtn")?.addEventListener("click", () => {
-        const k = String(selectedLesson);
-        if (isAdminModeActive() || isNotebookKey(k) || k === "overview" || !isLessonLoaded(k)) return;
-        const ok = window.confirm(`Loại bỏ Bài ${k} khỏi danh sách đã nạp? Lần sau nạp lại sẽ học từ đầu.`);
-        if (!ok) return;
-        const nk = normalizeLoadedKey(k);
-        if (nk) loadedLessonKeys.delete(nk);
-        saveLoadedKeysLocal();
-        selectedLesson = "overview"; // bài vừa loại bỏ không còn trong N5/N4 nữa
-        refreshAll();
+      // Kho bài học: mở / đóng / bấm ➕ ➖
+      document.getElementById("openLessonStoreBtn")?.addEventListener("click", openLessonStore);
+      document.getElementById("closeLessonStoreBtn")?.addEventListener("click", closeLessonStore);
+      document.getElementById("lessonStoreModal")?.addEventListener("click", (e) => {
+        if (e.target.id === "lessonStoreModal") closeLessonStore();
+      });
+      document.getElementById("lessonStoreList")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-store-action]");
+        if (!btn) return;
+        handleLessonStoreAction(btn.dataset.storeAction, btn.dataset.lessonKey);
       });
 
       document.getElementById("lessonSelectNotebook")?.addEventListener("change", (e) => {
