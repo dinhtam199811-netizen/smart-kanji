@@ -112,6 +112,10 @@
             </button>
             <span id="authNameText" class="hidden max-w-[120px] sm:max-w-[180px] truncate text-[11px] font-bold text-teal-100"></span>
             <span id="authAdminLabel" class="hidden px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[10px] font-extrabold tracking-wide">ADMIN</span>
+            <div id="appModeToggle" class="hidden inline-flex items-center rounded-full bg-slate-900/60 border border-white/15 p-0.5 text-[10px] font-extrabold" role="group" aria-label="Chuyển chế độ">
+              <button type="button" data-mode="admin" class="appModeBtn px-2 py-0.5 rounded-full transition whitespace-nowrap" title="Chế độ Quản trị: sửa bài chung Bài 1–50">👑 Quản trị</button>
+              <button type="button" data-mode="study" class="appModeBtn px-2 py-0.5 rounded-full transition whitespace-nowrap" title="Chế độ Học: trải nghiệm như học viên">📖 Chế độ học</button>
+            </div>
 
             <div id="authDropdown" class="hidden absolute left-0 top-full mt-2 w-60 rounded-2xl bg-slate-900 border border-teal-500/35 shadow-2xl p-3 z-50 text-left">
               <p id="authEmailText" class="text-[11px] text-teal-100 font-semibold break-all mb-1"></p>
@@ -212,7 +216,7 @@
             <label for="lessonSelectN4" class="text-xs font-bold text-amber-300 whitespace-nowrap">📙 N4:</label>
             <select id="lessonSelectN4" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-amber-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
           </div>
-          <div class="flex items-center gap-1.5">
+          <div id="notebookSelectWrap" class="flex items-center gap-1.5">
             <label for="lessonSelectNotebook" class="text-xs font-bold text-emerald-300 whitespace-nowrap" title="Sổ tay riêng của từng thành viên, không chia sẻ với người khác (kể cả quản trị viên)">📓 Sổ tay của tôi:</label>
             <select id="lessonSelectNotebook" class="bg-slate-900/90 text-white font-bold text-xs sm:text-sm rounded-xl px-2.5 py-1 border border-emerald-400/50 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"></select>
             <button id="renameNotebookFolderBtn" type="button" class="hidden inline-flex items-center justify-center w-7 h-7 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-200 border border-emerald-400/40 text-xs font-bold transition" title="Đổi tên thư mục sổ tay đang mở">✏️</button>
@@ -1180,9 +1184,48 @@
       return k !== null && loadedLessonKeys.has(k);
     }
 
-    function setAppMode(mode) {
+    // Chế độ Quản trị chỉ có ý nghĩa với quản trị viên đã đăng nhập.
+    function isAdminModeActive() {
+      return authState.loggedIn && authState.isAdmin && appMode === "admin";
+    }
+
+    // Sổ tay của tôi bị ẩn ở Chế độ Quản trị; khách và học viên luôn thấy.
+    function notebooksVisible() {
+      return !isAdminModeActive();
+    }
+
+    function applyAppModeUI() {
+      const toggle = document.getElementById("appModeToggle");
+      if (toggle) {
+        toggle.classList.toggle("hidden", !(authState.loggedIn && authState.isAdmin));
+        toggle.querySelectorAll(".appModeBtn").forEach((btn) => {
+          const active = btn.dataset.mode === appMode;
+          btn.classList.toggle("bg-amber-400", active);
+          btn.classList.toggle("text-slate-900", active);
+          btn.classList.toggle("text-teal-100", !active);
+          btn.classList.toggle("hover:bg-white/10", !active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+      }
+      const nbWrap = document.getElementById("notebookSelectWrap");
+      if (nbWrap) nbWrap.classList.toggle("hidden", !notebooksVisible());
+    }
+
+    // opts.refresh = true: vẽ lại giao diện ngay (dùng khi bấm nút chuyển chế độ)
+    function setAppMode(mode, opts) {
       appMode = mode === "admin" ? "admin" : "study";
-      // Bước 3 sẽ nối UI toggle, canEditLesson() và ẩn/hiện Sổ tay vào đây.
+      if (appMode === "admin" && !(authState.loggedIn && authState.isAdmin)) appMode = "study";
+      applyAppModeUI();
+      if (!(opts && opts.refresh)) return;
+      // Đang mở Sổ tay mà chuyển sang Quản trị (Sổ tay bị ẩn) → về Tổng quan
+      if (!notebooksVisible() && isNotebookKey(String(selectedLesson))) selectedLesson = "overview";
+      // Quyền sửa đã đổi → tắt chế độ sửa thẻ, không tự bật lại
+      if (isEditMode) {
+        isEditMode = false;
+        const label = document.getElementById("toggleEditModeLabel");
+        if (label) label.textContent = "Sửa thẻ";
+      }
+      refreshAll({ persist: false });
     }
 
     function loadLoadedKeysLocal() {
@@ -1446,9 +1489,9 @@
 
     function canEditLesson(key) {
       const k = String(key);
-      if (isNotebookKey(k)) return true;       // Sổ tay: luôn là của riêng người dùng
+      if (isNotebookKey(k)) return notebooksVisible(); // Sổ tay: của riêng người dùng, ẩn ở Chế độ Quản trị
       if (!authState.loggedIn) return true;     // Chế độ khách: dữ liệu chỉ nằm trên máy này
-      return authState.isAdmin;                 // Bài chung: chỉ quản trị viên
+      return isAdminModeActive();               // Bài chung: chỉ quản trị viên ở Chế độ Quản trị
     }
 
     function requireEditable(key) {
@@ -1784,15 +1827,17 @@
       if (entrySel) {
         const prevVal = entrySel.value;
         entrySel.innerHTML = "";
-        const grpNb = document.createElement("optgroup");
-        grpNb.label = "📓 Sổ tay của tôi";
-        notebookFolders.forEach(f => {
-          const opt = document.createElement("option");
-          opt.value = f.id;
-          opt.textContent = f.name;
-          grpNb.appendChild(opt);
-        });
-        entrySel.appendChild(grpNb);
+        if (notebooksVisible()) {
+          const grpNb = document.createElement("optgroup");
+          grpNb.label = "📓 Sổ tay của tôi";
+          notebookFolders.forEach(f => {
+            const opt = document.createElement("option");
+            opt.value = f.id;
+            opt.textContent = f.name;
+            grpNb.appendChild(opt);
+          });
+          entrySel.appendChild(grpNb);
+        }
 
         const grpN5 = document.createElement("optgroup");
         grpN5.label = "📘 Giáo trình N5 (Bài 1 - 25)";
@@ -1821,9 +1866,14 @@
         } else if (prevVal && canEditLesson(prevVal)) {
           entrySel.value = prevVal;
         } else {
-          entrySel.value = notebookFolders[0].id;
+          entrySel.value = defaultEntryLessonKey();
         }
       }
+    }
+
+    // Bài mặc định trong form Thêm mới: thư mục sổ tay đầu tiên, hoặc (Chế độ Quản trị) bài chung đầu tiên
+    function defaultEntryLessonKey() {
+      return notebooksVisible() ? notebookFolders[0].id : "1";
     }
 
     function updateFilterCounts() {
@@ -5247,6 +5297,15 @@
         document.getElementById("statusBanner")?.classList.add("hidden");
       });
 
+      // Nút chuyển Chế độ Quản trị ⇄ Chế độ Học
+      document.querySelectorAll("#appModeToggle .appModeBtn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode === "admin" ? "admin" : "study";
+          if (mode === appMode) return;
+          setAppMode(mode, { refresh: true });
+        });
+      });
+
       document.getElementById("toggleEditModeBtn")?.addEventListener("click", () => {
         isEditMode = !isEditMode;
         const label = document.getElementById("toggleEditModeLabel");
@@ -5694,7 +5753,7 @@
         if (sel) {
           sel.value = (selectedLesson !== "overview" && canEditLesson(selectedLesson))
             ? String(selectedLesson)
-            : notebookFolders[0].id;
+            : defaultEntryLessonKey();
         }
         const modal = document.getElementById("addEntryModal");
         modal.classList.remove("hidden");
@@ -5820,6 +5879,7 @@
           else { if (avatarImg) avatarImg.classList.add("hidden"); if (guestIcon) guestIcon.classList.remove("hidden"); }
           if (nameText) { nameText.textContent = full; nameText.classList.remove("hidden"); }
           if (adminLabel) adminLabel.classList.toggle("hidden", !isAdmin);
+          applyAppModeUI();
           if (adminPushBtn) adminPushBtn.classList.toggle("hidden", !isAdmin);
           if (emailText) emailText.textContent = (full ? full + " • " : "") + (user.email || "");
           if (actBtn) {
@@ -5831,6 +5891,7 @@
           if (guestIcon) guestIcon.classList.remove("hidden");
           if (nameText) { nameText.textContent = ""; nameText.classList.add("hidden"); }
           if (adminLabel) adminLabel.classList.add("hidden");
+          applyAppModeUI();
           if (adminPushBtn) adminPushBtn.classList.add("hidden");
           if (emailText) emailText.textContent = "Chế độ khách (chưa đăng nhập)";
           setSync("💾 Dữ liệu chỉ lưu trên trình duyệt này");
