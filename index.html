@@ -1609,9 +1609,15 @@
     }
 
     function getAllLoadedLessons() {
-      return Object.values(lessonsData).filter(
+      const all = Object.values(lessonsData).filter(
         l => l && ((l.kanjiList && l.kanjiList.length > 0) || (l.sentences && l.sentences.length > 0))
       );
+      if (isAdminModeActive()) return all; // Chế độ Quản trị: luôn đủ Bài 1-50
+      // Chế độ Học (gồm khách, học viên, admin đang ở Chế độ Học): chỉ bài đã "Nạp" + Sổ tay
+      return all.filter(l => {
+        const k = String(l.lessonNumber);
+        return isNotebookKey(k) ? notebooksVisible() : isLessonLoaded(k);
+      });
     }
 
     function getActiveLessons() {
@@ -1787,6 +1793,7 @@
       if (selN5) {
         selN5.innerHTML = `<option value="">-- Chọn bài N5 --</option>`;
         for (let i = 1; i <= 25; i++) {
+          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ bài đã nạp
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
           const opt = document.createElement("option");
           opt.value = String(i);
@@ -1799,6 +1806,7 @@
       if (selN4) {
         selN4.innerHTML = `<option value="">-- Chọn bài N4 --</option>`;
         for (let i = 26; i <= 50; i++) {
+          if (!isAdminModeActive() && !isLessonLoaded(i)) continue; // Chế độ Học: chỉ bài đã nạp
           const cnt = (lessonsData[String(i)] && lessonsData[String(i)].kanjiList && lessonsData[String(i)].kanjiList.length) || 0;
           const opt = document.createElement("option");
           opt.value = String(i);
