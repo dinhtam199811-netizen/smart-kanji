@@ -230,14 +230,21 @@
             <div class="relative" id="notebookMenuWrapper">
               <button id="notebookMenuBtn" type="button" aria-haspopup="true" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-7 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 border border-emerald-400/40 text-base font-black leading-none transition" title="Menu Sổ tay của tôi">☰</button>
               <div id="notebookMenu" class="hidden fixed w-56 rounded-2xl bg-slate-900 border border-emerald-400/60 shadow-2xl py-1.5" style="z-index:80; background-color:#0f172a;">
-                <button id="nbMenuAddBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-amber-200 hover:bg-white/10 flex items-center gap-2 transition">
-                  <span>＋</span><span>Thêm mới</span>
-                </button>
-                <button id="nbMenuEditBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-violet-200 hover:bg-white/10 flex items-center gap-2 transition">
-                  <span>✏️</span><span id="nbMenuEditLabel">Sửa thẻ</span>
+                <button id="nbMenuAddNotebookBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>＋</span><span>Thêm sổ tay</span>
                 </button>
                 <button id="renameNotebookFolderBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-white/10 flex items-center gap-2 transition disabled:opacity-40 disabled:pointer-events-none" title="Đổi tên sổ tay đang mở">
                   <span>🏷️</span><span>Đổi tên sổ tay</span>
+                </button>
+                <button id="nbMenuDeleteNotebookBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-rose-300 hover:bg-white/10 flex items-center gap-2 transition disabled:opacity-40 disabled:pointer-events-none" title="Xóa sổ tay đang mở">
+                  <span>🗑️</span><span>Xóa sổ tay này</span>
+                </button>
+                <div class="my-1 border-t border-white/10"></div>
+                <button id="nbMenuAddBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-amber-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>＋</span><span>Thêm thẻ mới</span>
+                </button>
+                <button id="nbMenuEditBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-violet-200 hover:bg-white/10 flex items-center gap-2 transition">
+                  <span>✏️</span><span id="nbMenuEditLabel">Sửa thẻ</span>
                 </button>
                 <div class="my-1 border-t border-white/10"></div>
                 <button id="nbMenuImportFileBtn" type="button" class="w-full px-3.5 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-white/10 flex items-center gap-2 transition">
@@ -798,6 +805,41 @@
     </div>
   </div>
 
+  <!-- Modal Thêm sổ tay -->
+  <div id="addNotebookModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-5 sm:p-6">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-700">Sổ tay của tôi</span>
+          <h3 class="text-lg font-extrabold text-slate-900">Thêm Sổ Tay</h3>
+        </div>
+        <button id="closeAddNotebookModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">✕</button>
+      </div>
+      <form id="addNotebookForm" class="mt-4 space-y-4">
+        <div>
+          <label for="addNotebookNameInput" class="block text-xs font-bold text-slate-700 mb-1.5">Tên sổ tay</label>
+          <input type="text" id="addNotebookNameInput" maxlength="40" placeholder="VD: Kanji đi làm, Từ vựng JLPT..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" id="cancelAddNotebookBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">Tạo sổ tay</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Xác nhận xóa sổ tay -->
+  <div id="deleteNotebookModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-5 sm:p-6">
+      <h3 class="text-lg font-extrabold text-slate-900">🗑️ Xóa sổ tay?</h3>
+      <p id="deleteNotebookText" class="mt-2 text-sm text-slate-700"></p>
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button type="button" id="cancelDeleteNotebookBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">Không</button>
+        <button type="button" id="confirmDeleteNotebookBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow">Có, xóa</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Đổi tên thư mục Sổ tay của tôi -->
   <div id="renameFolderModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
     <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 p-5 sm:p-6">
@@ -1189,13 +1231,9 @@
     let lessonGoalLastLesson = null;
     let selectedCompoundKanjiFilter = "all";
 
-    let notebookFolders = [
-      { id: "nb_1", name: "Thư mục 1" },
-      { id: "nb_2", name: "Thư mục 2" },
-      { id: "nb_3", name: "Thư mục 3" },
-      { id: "nb_4", name: "Thư mục 4" },
-      { id: "nb_5", name: "Thư mục 5" }
-    ];
+    const MAX_NOTEBOOKS = 10;
+    // Sổ tay của tôi: ban đầu trống, người dùng tự thêm (tối đa MAX_NOTEBOOKS)
+    let notebookFolders = [];
 
     let streakData = {
       streak: 0,
@@ -1253,7 +1291,7 @@
       if (nbWrap) nbWrap.classList.toggle("hidden", !notebooksVisible());
       if (isAdminModeActive()) document.getElementById("notebookMenu")?.classList.add("hidden");
       // Chế độ Học: các nút soạn thảo chuyển vào menu ☰ của Sổ tay; Chế độ Quản trị giữ thanh công cụ cũ
-      ["openAddEntryBtn", "importJsonMenuWrapper", "toggleEditModeBtn", "saveStorageBtn"].forEach((id) => {
+      ["openAddEntryBtn", "importJsonMenuWrapper", "toggleEditModeBtn", "saveStorageBtn", "clearLessonBtn"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle("hidden", !isAdminModeActive());
       });
@@ -1534,7 +1572,7 @@
 
     function isValidLessonKey(key) {
       const k = String(key);
-      if (/^nb_[1-5]$/.test(k)) return true;
+      if (/^nb_[1-9][0-9]*$/.test(k)) return true;
       return /^([1-9]|[1-4][0-9]|50)$/.test(k);
     }
 
@@ -1587,11 +1625,122 @@
     }
 
     function normalizeFolders(arr) {
-      if (!Array.isArray(arr) || arr.length !== 5) return null;
-      return arr.map((f, i) => {
+      if (!Array.isArray(arr)) return null;
+      const seen = new Set();
+      const out = [];
+      arr.forEach((f, i) => {
+        const id = (f && typeof f.id === "string" && /^nb_[1-9][0-9]*$/.test(f.id)) ? f.id : `nb_${i + 1}`;
+        if (seen.has(id)) return;
+        seen.add(id);
         const raw = cleanText(String((f && f.name) || "")).trim();
-        return { id: `nb_${i + 1}`, name: (raw || `Thư mục ${i + 1}`).slice(0, 40) };
+        out.push({ id, name: (raw || `Thư mục ${i + 1}`).slice(0, 40) });
       });
+      return out.slice(0, MAX_NOTEBOOKS);
+    }
+
+    function notebookHasContent(key) {
+      const e = lessonsData[key];
+      return !!(e && ((Array.isArray(e.kanjiList) && e.kanjiList.length) || (Array.isArray(e.sentences) && e.sentences.length)));
+    }
+
+    // Nhận lại sổ tay có dữ liệu nhưng chưa có trong danh sách thư mục; gỡ 5 thư mục mặc định cũ nếu còn trống.
+    // Trả về true nếu danh sách thư mục có thay đổi.
+    function migrateLegacyNotebookFolders() {
+      let changed = false;
+      Object.keys(lessonsData).filter((k) => isNotebookKey(k) && isValidLessonKey(k) && !notebookFolders.some((f) => f.id === k))
+        .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)))
+        .forEach((k) => {
+          if (notebookFolders.length >= MAX_NOTEBOOKS) return;
+          const t = cleanText(String((lessonsData[k] && lessonsData[k].title) || "")).trim();
+          notebookFolders.push({ id: k, name: (t || "Sổ tay").slice(0, 40) });
+          changed = true;
+        });
+      const legacy = notebookFolders.length === 5 && notebookFolders.every((f, i) => f.id === `nb_${i + 1}`);
+      if (legacy) {
+        const kept = notebookFolders.filter((f, i) => notebookHasContent(f.id) || f.name !== `Thư mục ${i + 1}`);
+        if (kept.length !== notebookFolders.length) {
+          notebookFolders.filter((f) => !kept.includes(f)).forEach((f) => { delete lessonsData[f.id]; });
+          notebookFolders = kept;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    function nextNotebookId() {
+      let max = 0;
+      const take = (id) => { if (/^nb_[1-9][0-9]*$/.test(id)) max = Math.max(max, Number(id.slice(3))); };
+      notebookFolders.forEach((f) => take(f.id));
+      Object.keys(lessonsData).forEach(take);
+      return `nb_${max + 1}`;
+    }
+
+    function openAddNotebookModal() {
+      if (notebookFolders.length >= MAX_NOTEBOOKS) {
+        showBanner(`Bạn đã có tối đa ${MAX_NOTEBOOKS} sổ tay. Hãy xóa bớt một sổ tay trước khi thêm sổ tay mới.`, "info");
+        return;
+      }
+      const m = document.getElementById("addNotebookModal");
+      const input = document.getElementById("addNotebookNameInput");
+      if (!m || !input) return;
+      input.value = "";
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      setTimeout(() => input.focus(), 30);
+    }
+
+    function closeAddNotebookModal() {
+      document.getElementById("addNotebookModal")?.classList.add("hidden");
+    }
+
+    function createNotebook(rawName) {
+      const name = cleanText(String(rawName || "")).trim().slice(0, 40);
+      if (!name) return false;
+      if (notebookFolders.length >= MAX_NOTEBOOKS) return false;
+      pushUndoSnapshot();
+      const id = nextNotebookId();
+      notebookFolders.push({ id, name });
+      ensureLessonEntry(id);
+      selectedLesson = id;
+      kanjiCardsExpanded = false;
+      compoundVocabExpanded = false;
+      selectedCompoundKanjiFilter = "all";
+      refreshAll();
+      showBanner(`📓 Đã tạo sổ tay "${name}".`, "success", { showUndo: true });
+      return true;
+    }
+
+    let pendingDeleteNotebookId = null;
+    function openDeleteNotebookModal() {
+      const id = String(selectedLesson);
+      const f = notebookFolders.find((x) => x.id === id);
+      if (!f) return;
+      pendingDeleteNotebookId = id;
+      const txt = document.getElementById("deleteNotebookText");
+      if (txt) txt.textContent = `Xóa sổ tay "${f.name}"? Toàn bộ thẻ và tiến độ học trong sổ tay này sẽ bị xóa.`;
+      const m = document.getElementById("deleteNotebookModal");
+      m?.classList.remove("hidden");
+      m?.classList.add("flex");
+    }
+
+    function closeDeleteNotebookModal() {
+      pendingDeleteNotebookId = null;
+      document.getElementById("deleteNotebookModal")?.classList.add("hidden");
+    }
+
+    function deleteNotebook(id) {
+      const f = notebookFolders.find((x) => x.id === id);
+      if (!f) return;
+      pushUndoSnapshot();
+      notebookFolders = notebookFolders.filter((x) => x.id !== id);
+      delete lessonsData[id];
+      const prefix = id + "_";
+      [kanjiProgressMap, kanjiSrsMap, vocabProgressMap, vocabSrsMap].forEach((m) => {
+        Object.keys(m).forEach((k) => { if (k.startsWith(prefix)) delete m[k]; });
+      });
+      if (String(selectedLesson) === id) selectedLesson = "overview";
+      refreshAll();
+      showBanner(`🗑️ Đã xóa sổ tay "${f.name}".`, "info", { showUndo: true });
     }
 
     function moveKeyedValue(map, oldKey, newKey) {
@@ -1951,7 +2100,7 @@
       }
 
       if (selNb) {
-        selNb.innerHTML = `<option value="">-- Chọn thư mục --</option>`;
+        selNb.innerHTML = `<option value="">${notebookFolders.length ? "-- Chọn thư mục --" : "-- Chưa có sổ tay --"}</option>`;
         notebookFolders.forEach(folder => {
           const cnt = (lessonsData[folder.id] && lessonsData[folder.id].kanjiList && lessonsData[folder.id].kanjiList.length) || 0;
           const opt = document.createElement("option");
@@ -1963,7 +2112,7 @@
       }
 
       if (renameBtn) {
-        renameBtn.disabled = !isNotebookKey(String(selectedLesson));
+        renameBtn.disabled = !notebookFolders.some((f) => f.id === String(selectedLesson));
       }
 
       if (entrySel) {
@@ -2015,7 +2164,8 @@
 
     // Bài mặc định trong form Thêm mới: thư mục sổ tay đầu tiên, hoặc (Chế độ Quản trị) bài chung đầu tiên
     function defaultEntryLessonKey() {
-      return notebooksVisible() ? notebookFolders[0].id : "1";
+      if (notebooksVisible() && notebookFolders[0]) return notebookFolders[0].id;
+      return canEditLesson("1") ? "1" : "";
     }
 
     function updateFilterCounts() {
@@ -5004,7 +5154,7 @@
 
     let editingCompoundRef = null;
     function openCompoundVocabModal(lessonKey = null, parentChar = "", vocabIdx = -1) {
-      const lKey = String(lessonKey || (selectedLesson !== "overview" ? selectedLesson : notebookFolders[0].id));
+      const lKey = String(lessonKey || (selectedLesson !== "overview" ? selectedLesson : (notebookFolders[0] ? notebookFolders[0].id : "1")));
       if (!requireEditable(lKey)) return;
       const entry = ensureLessonEntry(lKey);
       const kanjiList = entry.kanjiList || [];
@@ -5053,7 +5203,9 @@
 
       const importedFolders = normalizeFolders(rawObj.notebookFolders);
       if (importedFolders) {
-        notebookFolders = importedFolders;
+        importedFolders.forEach((f) => {
+          if (notebookFolders.length < MAX_NOTEBOOKS && !notebookFolders.some((x) => x.id === f.id)) notebookFolders.push(f);
+        });
       }
       if (rawObj.kanjiProgressMap && typeof rawObj.kanjiProgressMap === "object") {
         Object.assign(kanjiProgressMap, rawObj.kanjiProgressMap);
@@ -5083,6 +5235,7 @@
 
         const lessonKey = String(val.lessonNumber !== undefined ? val.lessonNumber : key);
         if (!isValidLessonKey(lessonKey)) { skippedInvalid++; return; }
+        if (isNotebookKey(lessonKey) && !notebookFolders.some((f) => f.id === lessonKey)) { skippedInvalid++; return; }
         if (!canEditLesson(lessonKey)) { skippedLocked++; return; }
         const target = ensureLessonEntry(lessonKey);
 
@@ -5247,8 +5400,11 @@
         if (willOpen) {
           const lbl = document.getElementById("nbMenuEditLabel");
           if (lbl) lbl.textContent = isEditMode ? "Đang sửa (bấm để tắt)" : "Sửa thẻ";
+          const hasNb = notebookFolders.some((f) => f.id === String(selectedLesson));
           const rn = document.getElementById("renameNotebookFolderBtn");
-          if (rn) rn.disabled = !isNotebookKey(String(selectedLesson));
+          if (rn) rn.disabled = !hasNb;
+          const dn = document.getElementById("nbMenuDeleteNotebookBtn");
+          if (dn) dn.disabled = !hasNb;
         }
         nbMenu.classList.toggle("hidden", !willOpen);
         nbMenuBtn.setAttribute("aria-expanded", String(willOpen));
@@ -5267,11 +5423,27 @@
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeNotebookMenu(); });
       window.addEventListener("resize", closeNotebookMenu);
       window.addEventListener("scroll", closeNotebookMenu, true);
+      document.getElementById("nbMenuAddNotebookBtn")?.addEventListener("click", openAddNotebookModal);
+      document.getElementById("nbMenuDeleteNotebookBtn")?.addEventListener("click", openDeleteNotebookModal);
       document.getElementById("nbMenuAddBtn")?.addEventListener("click", () => document.getElementById("openAddEntryBtn")?.click());
       document.getElementById("nbMenuEditBtn")?.addEventListener("click", () => document.getElementById("toggleEditModeBtn")?.click());
       document.getElementById("nbMenuImportFileBtn")?.addEventListener("click", () => document.getElementById("importJsonInput")?.click());
       document.getElementById("nbMenuPasteBtn")?.addEventListener("click", () => document.getElementById("openPasteJsonModalBtn")?.click());
       applyAppModeUI();
+
+      // Thêm sổ tay / Xóa sổ tay (có hỏi Có / Không)
+      document.getElementById("closeAddNotebookModalBtn")?.addEventListener("click", closeAddNotebookModal);
+      document.getElementById("cancelAddNotebookBtn")?.addEventListener("click", closeAddNotebookModal);
+      document.getElementById("addNotebookForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (createNotebook(document.getElementById("addNotebookNameInput")?.value)) closeAddNotebookModal();
+      });
+      document.getElementById("cancelDeleteNotebookBtn")?.addEventListener("click", closeDeleteNotebookModal);
+      document.getElementById("confirmDeleteNotebookBtn")?.addEventListener("click", () => {
+        const id = pendingDeleteNotebookId;
+        closeDeleteNotebookModal();
+        if (id) deleteNotebook(id);
+      });
 
       // Kho bài học: mở / đóng / bấm ➕ ➖
       document.getElementById("openLessonStoreBtn")?.addEventListener("click", openLessonStore);
@@ -5938,6 +6110,10 @@
       document.getElementById("openAddEntryBtn")?.addEventListener("click", () => {
         populateLessonSelectors();
         const sel = document.getElementById("entryLessonNum");
+        if (sel && !Array.from(sel.options).some((o) => !o.disabled)) {
+          showBanner("Bạn chưa có sổ tay nào. Hãy bấm ☰ → Thêm sổ tay trước, rồi mới thêm thẻ mới.", "info");
+          return;
+        }
         if (sel) {
           sel.value = (selectedLesson !== "overview" && canEditLesson(selectedLesson))
             ? String(selectedLesson)
@@ -6017,6 +6193,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       loadAndSyncStreakData();
       loadAllDataFromStorage();
+      migrateLegacyNotebookFolders();
       bindEvents();
       syncToggleButtons();
       refreshAll({ persist: false });
@@ -6109,7 +6286,7 @@
       /* ----- Kéo dữ liệu từ cloud ----- */
       function resetMemory() {
         lessonsData = {}; kanjiProgressMap = {}; kanjiSrsMap = {}; vocabProgressMap = {}; vocabSrsMap = {};
-        notebookFolders = [1, 2, 3, 4, 5].map((i) => ({ id: "nb_" + i, name: "Thư mục " + i }));
+        notebookFolders = [];
         streakData = { streak: 0, lastDate: "", todayReviewed: 0, countDate: "" };
         reviewedKeysToday.clear();
         loadedLessonKeys = new Set();
@@ -6207,6 +6384,7 @@
           if (S.data) {
             const folders = normalizeFolders(S.data.folders);
             if (folders) notebookFolders = folders;
+            if (migrateLegacyNotebookFolders()) needPush = true;
             if (S.data.streak && typeof S.data.streak === "object") {
               try { localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(S.data.streak)); } catch (_) {}
               loadAndSyncStreakData();
